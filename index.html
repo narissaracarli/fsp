@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PixelThoughts — A 60-second meditation</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body { width: 100%; height: 100%; overflow: hidden; }
+
+  #pt-root {
+    width: 100%; height: 100vh; height: 100dvh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    font-family: Georgia, serif; color: #fff;
+    position: relative; overflow: hidden;
+    padding: clamp(1rem,5vw,3rem) clamp(1rem,5vw,2rem);
+    transition: background 2.5s ease;
+    background: #0a0a1a;
+  }
+
+  /* ── Theme backgrounds ── */
+  #pt-root.theme-none   { background: #0a0a1a; }
+  #pt-root.theme-rain   { background: #07101a; }
+  #pt-root.theme-waves  { background: #051520; }
+  #pt-root.theme-forest { background: #060f0a; }
+  #pt-root.theme-space  { background: #08051a; }
+  #pt-root.theme-bowl   { background: #120b08; }
+
+  #bg-canvas {
+    position: absolute; top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none; z-index: 0;
+  }
+
+  #pt-content {
+    position: relative; z-index: 10;
+    display: flex; flex-direction: column;
+    align-items: center; text-align: center;
+    width: 100%; max-width: 540px;
+  }
+
+  /* ── Input screen ── */
+  #pt-title {
+    font-size: clamp(18px,5vw,30px); font-weight: normal;
+    letter-spacing: 0.06em; color: rgba(255,255,255,0.85);
+    margin-bottom: 0.5rem;
+    transition: color 2s;
+  }
+  #pt-subtitle {
+    font-size: clamp(9px,2.2vw,12px); letter-spacing: 0.16em;
+    color: rgba(255,255,255,0.35); font-family: sans-serif;
+    margin-bottom: clamp(1rem,3vh,2rem);
+  }
+  #thought-input {
+    background: transparent; border: none;
+    border-bottom: 1px solid rgba(255,255,255,0.3); color: #fff;
+    font-size: clamp(14px,4vw,20px); font-family: Georgia, serif;
+    text-align: center; width: 100%; max-width: 400px;
+    padding: 8px 4px; outline: none; letter-spacing: 0.04em;
+    margin-bottom: clamp(1rem,3vh,2rem);
+    transition: border-color 0.3s; -webkit-appearance: none;
+  }
+  #thought-input::placeholder { color: rgba(255,255,255,0.25); }
+  #thought-input:focus { border-bottom-color: rgba(255,255,255,0.6); }
+
+  /* ── Music picker ── */
+  #music-label {
+    font-family: sans-serif; font-size: clamp(8px,2vw,10px);
+    letter-spacing: 0.2em; color: rgba(255,255,255,0.28);
+    margin-bottom: 0.75rem; text-transform: uppercase;
+  }
+  #music-options {
+    display: flex; gap: 8px; flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: clamp(1.2rem,3.5vh,2rem); max-width: 420px;
+  }
+  .music-btn {
+    background: transparent;
+    border: 1px solid rgba(255,255,255,0.15);
+    color: rgba(255,255,255,0.38);
+    font-family: sans-serif; font-size: clamp(8px,1.8vw,10px);
+    letter-spacing: 0.13em; padding: 6px 14px;
+    cursor: pointer; border-radius: 20px;
+    transition: all 0.3s; text-transform: uppercase;
+  }
+  .music-btn:hover { border-color: rgba(255,255,255,0.4); color: rgba(255,255,255,0.65); }
+
+  /* Active state tints per theme */
+  .music-btn.active                       { border-color: rgba(180,180,255,0.7); color: rgba(200,200,255,1); background: rgba(180,180,255,0.08); }
+  .music-btn.active[data-track="rain"]    { border-color: rgba(130,180,220,0.7); color: rgba(160,210,240,1); background: rgba(130,180,220,0.08); }
+  .music-btn.active[data-track="waves"]   { border-color: rgba(80,160,210,0.7);  color: rgba(120,190,230,1); background: rgba(80,160,210,0.08); }
+  .music-btn.active[data-track="forest"]  { border-color: rgba(100,180,120,0.7); color: rgba(140,210,150,1); background: rgba(100,180,120,0.08); }
+  .music-btn.active[data-track="space"]   { border-color: rgba(160,130,240,0.7); color: rgba(190,170,255,1); background: rgba(160,130,240,0.08); }
+  .music-btn.active[data-track="bowl"]    { border-color: rgba(220,170,110,0.7); color: rgba(240,200,150,1); background: rgba(220,170,110,0.08); }
+
+  /* ── Duration picker ── */
+  #duration-label {
+    font-family: sans-serif; font-size: clamp(8px,2vw,10px);
+    letter-spacing: 0.2em; color: rgba(255,255,255,0.28);
+    margin-bottom: 0.75rem; text-transform: uppercase;
+  }
+  #duration-options {
+    display: flex; gap: 8px; flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: clamp(1.2rem,3.5vh,2rem); max-width: 420px;
+  }
+  .dur-btn {
+    background: transparent;
+    border: 1px solid rgba(255,255,255,0.15);
+    color: rgba(255,255,255,0.38);
+    font-family: sans-serif; font-size: clamp(8px,1.8vw,10px);
+    letter-spacing: 0.13em; padding: 6px 14px;
+    cursor: pointer; border-radius: 20px;
+    transition: all 0.3s; text-transform: uppercase;
+  }
+  .dur-btn:hover { border-color: rgba(255,255,255,0.4); color: rgba(255,255,255,0.65); }
+  .dur-btn.active { border-color: rgba(180,180,255,0.7); color: rgba(200,200,255,1); background: rgba(180,180,255,0.08); }
+
+  #pt-btn {
+    background: transparent; border: 1px solid rgba(255,255,255,0.3);
+    color: rgba(255,255,255,0.6); font-family: sans-serif;
+    font-size: clamp(9px,2vw,11px); letter-spacing: 0.22em;
+    padding: clamp(8px,2vh,12px) clamp(20px,5vw,32px);
+    cursor: pointer; border-radius: 2px; transition: all 0.3s; text-transform: uppercase;
+  }
+  #pt-btn:hover { border-color: rgba(255,255,255,0.75); color: #fff; }
+
+  /* ── Meditation view ── */
+  #meditation-view {
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center; width: 100%;
+  }
+
+  #universe-container {
+    position: relative;
+    width: min(260px,60vw,40vh); height: min(260px,60vw,40vh);
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: clamp(0.75rem,2vh,1.5rem);
+  }
+
+  .orbit-ring {
+    position: absolute; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.07);
+    top: 50%; left: 50%; transform: translate(-50%,-50%);
+    transition: border-color 2.5s;
+  }
+
+  #thought-bubble {
+    position: absolute; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 10px;
+    will-change: transform, opacity;
+    top: 50%; left: 50%; transform: translate(-50%,-50%);
+    transition: background 2.5s, border-color 2.5s;
+    /* default (none) style */
+    background: radial-gradient(circle at 40% 40%, rgba(200,200,255,0.15), rgba(100,100,200,0.04));
+    border: 1px solid rgba(180,180,255,0.25);
+  }
+
+  #thought-text {
+    color: rgba(255,255,255,0.9); font-family: Georgia, serif;
+    line-height: 1.4; word-break: break-word; max-width: 85%;
+  }
+
+  /* ── Breathing ring ── */
+  #breathing-wrap {
+    display: flex; flex-direction: column; align-items: center;
+    margin-bottom: clamp(0.5rem,1.5vh,1rem);
+  }
+  #breath-ring-svg {
+    width: clamp(56px,13vw,74px); height: clamp(56px,13vw,74px); margin-bottom: 5px;
+  }
+  #breath-ring-bg { fill: none; stroke: rgba(255,255,255,0.06); stroke-width: 3; }
+  #breath-ring-arc {
+    fill: none; stroke: rgba(180,180,255,0.55); stroke-width: 3;
+    stroke-linecap: round; transform-origin: center; transform: rotate(-90deg);
+  }
+  #breath-label {
+    font-family: sans-serif; font-size: clamp(8px,2vw,10px);
+    letter-spacing: 0.2em; color: rgba(255,255,255,0.35);
+    text-transform: uppercase; min-height: 14px; transition: color 0.6s;
+  }
+
+  #timer-display {
+    font-family: sans-serif; font-size: clamp(10px,2.5vw,13px);
+    letter-spacing: 0.18em; color: rgba(255,255,255,0.28);
+    margin-bottom: clamp(0.4rem,1.5vh,0.8rem);
+  }
+  #progress-bar-wrap {
+    width: min(280px,70vw); height: 1px;
+    background: rgba(255,255,255,0.07);
+    margin-bottom: clamp(0.5rem,2vh,1rem); overflow: hidden;
+  }
+  #progress-bar { height: 100%; background: rgba(255,255,255,0.4); width: 0%; transition: background 2.5s; }
+  #drift-label {
+    font-family: sans-serif; font-size: clamp(8px,2vw,10px);
+    letter-spacing: 0.2em; color: rgba(255,255,255,0.22);
+    min-height: 1.4em; transition: opacity 1s ease, color 2.5s ease;
+    text-transform: uppercase;
+  }
+
+  /* ── Now playing ── */
+  #now-playing {
+    position: absolute; bottom: clamp(12px,3vh,22px); left: 50%;
+    transform: translateX(-50%); font-family: sans-serif;
+    font-size: clamp(8px,1.8vw,10px); letter-spacing: 0.15em;
+    color: rgba(255,255,255,0.2); display: none; align-items: center;
+    gap: 6px; white-space: nowrap; z-index: 20;
+  }
+  #now-playing.visible { display: flex; }
+  #music-dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: rgba(180,180,255,0.6); animation: blink 2s infinite;
+    transition: background 2.5s;
+  }
+  @keyframes blink { 0%,100%{opacity:0.3} 50%{opacity:1} }
+
+  /* ── Completion ── */
+  #completion-view {
+    display: none; flex-direction: column;
+    align-items: center; text-align: center; animation: fadeIn 1.5s ease;
+  }
+  #completion-msg {
+    font-size: clamp(18px,5vw,26px); color: rgba(255,255,255,0.68);
+    margin-bottom: clamp(0.5rem,2vh,1rem); line-height: 1.7; max-width: 320px;
+  }
+  #completion-sub {
+    font-family: sans-serif; font-size: clamp(8px,2vw,11px);
+    letter-spacing: 0.18em; color: rgba(255,255,255,0.22);
+    margin-bottom: clamp(1.5rem,4vh,2.5rem);
+  }
+  #restart-btn {
+    background: transparent; border: 1px solid rgba(255,255,255,0.22);
+    color: rgba(255,255,255,0.38); font-family: sans-serif;
+    font-size: clamp(8px,2vw,10px); letter-spacing: 0.2em;
+    padding: 8px 22px; cursor: pointer; border-radius: 2px;
+    text-transform: uppercase; transition: all 0.3s;
+  }
+  #restart-btn:hover { border-color: rgba(255,255,255,0.55); color: rgba(255,255,255,0.75); }
+
+  @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+</style>
+</head>
+<body>
+<div id="pt-root" class="theme-none">
+  <canvas id="bg-canvas"></canvas>
+
+  <div id="pt-content">
+    <!-- INPUT VIEW -->
+    <div id="input-view">
+      <p id="pt-title">What's on your mind?</p>
+      <p id="pt-subtitle">TYPE IT BELOW AND LET IT GO</p>
+      <input id="thought-input" type="text" placeholder="a thought, a worry, a feeling..." maxlength="60" autocomplete="off"/>
+
+      <p id="music-label">Choose ambient sound</p>
+      <div id="music-options">
+        <button class="music-btn active" data-track="none">None</button>
+        <button class="music-btn" data-track="rain">🌧 Rain</button>
+        <button class="music-btn" data-track="waves">🌊 Waves</button>
+        <button class="music-btn" data-track="forest">🌿 Forest</button>
+        <button class="music-btn" data-track="space">✦ Space</button>
+        <button class="music-btn" data-track="bowl">◎ Bowl</button>
+      </div>
+      <p id="duration-label">Duration</p>
+      <div id="duration-options">
+        <button class="dur-btn" data-mins="1">1 min</button>
+        <button class="dur-btn" data-mins="2">2 min</button>
+        <button class="dur-btn active" data-mins="3">3 min</button>
+        <button class="dur-btn" data-mins="4">4 min</button>
+        <button class="dur-btn" data-mins="5">5 min</button>
+        <button class="dur-btn" data-mins="10">10 min</button>
+        <button class="dur-btn" data-mins="15">15 min</button>
+      </div>
+      <button id="pt-btn">Let it go</button>
+    </div>
+
+    <!-- MEDITATION VIEW -->
+    <div id="meditation-view">
+      <div id="universe-container">
+        <div class="orbit-ring" style="width:100%;height:100%;"></div>
+        <div class="orbit-ring" style="width:68%;height:68%;"></div>
+        <div class="orbit-ring" style="width:38%;height:38%;"></div>
+        <div id="thought-bubble"><span id="thought-text"></span></div>
+      </div>
+      <div id="breathing-wrap">
+        <svg id="breath-ring-svg" viewBox="0 0 80 80">
+          <circle id="breath-ring-bg" cx="40" cy="40" r="34"/>
+          <circle id="breath-ring-arc" cx="40" cy="40" r="34"/>
+        </svg>
+        <span id="breath-label">Breathe in</span>
+      </div>
+      <p id="timer-display">60</p>
+      <div id="progress-bar-wrap"><div id="progress-bar"></div></div>
+      <p id="drift-label">WATCH IT DRIFT AWAY</p>
+    </div>
+
+    <!-- COMPLETION VIEW -->
+    <div id="completion-view">
+      <p id="completion-msg">It's a tiny thing<br>in a vast universe.</p>
+      <p id="completion-sub">TAKE A BREATH. YOU'RE OKAY.</p>
+      <button id="restart-btn">Clear another thought</button>
+    </div>
+  </div>
+
+  <div id="now-playing">
+    <div id="music-dot"></div>
+    <span id="now-playing-name"></span>
+  </div>
+</div>
+
+<script>
+(function(){
+
+/* ═══════════════════════════════════════════
+   THEME DEFINITIONS
+   Each theme drives: bg class, particle style,
+   orbit tint, bubble gradient, progress bar color,
+   and breath ring color.
+═══════════════════════════════════════════ */
+const THEMES = {
+  none: {
+    cls: 'theme-none',
+    label: '',
+    orbit: 'rgba(255,255,255,0.07)',
+    bubble: 'radial-gradient(circle at 40% 40%, rgba(200,200,255,0.15), rgba(100,100,200,0.04))',
+    bubbleBorder: 'rgba(180,180,255,0.22)',
+    bar: 'rgba(255,255,255,0.4)',
+    dot: 'rgba(180,180,255,0.6)',
+    driftColor: 'rgba(255,255,255,0.22)',
+    particles: null,
+    phrases: ['watch it drift away','let it grow smaller','you are more than this','it does not define you','you are here, you are safe','release your grip on it']
+  },
+  rain: {
+    cls: 'theme-rain',
+    label: 'Soft Rain',
+    orbit: 'rgba(120,180,220,0.1)',
+    bubble: 'radial-gradient(circle at 40% 40%, rgba(160,210,240,0.18), rgba(60,120,180,0.05))',
+    bubbleBorder: 'rgba(130,190,230,0.3)',
+    bar: 'rgba(130,190,230,0.6)',
+    dot: 'rgba(130,190,230,0.7)',
+    driftColor: 'rgba(160,210,240,0.35)',
+    particles: 'rain',
+    phrases: ['let the rain carry it away','every drop washes it clean','storms always pass','breathe in the stillness','the rain asks nothing of you','let it wash over you']
+  },
+  waves: {
+    cls: 'theme-waves',
+    label: 'Ocean Waves',
+    orbit: 'rgba(60,150,200,0.1)',
+    bubble: 'radial-gradient(circle at 40% 40%, rgba(100,190,230,0.18), rgba(20,80,150,0.05))',
+    bubbleBorder: 'rgba(80,170,220,0.28)',
+    bar: 'rgba(80,180,230,0.6)',
+    dot: 'rgba(80,180,230,0.7)',
+    driftColor: 'rgba(100,190,230,0.38)',
+    particles: 'waves',
+    phrases: ['the tide takes everything','vast as the ocean, so are you','let it roll out to sea','the shore remains','breathe with the waves','the ocean holds no grudges']
+  },
+  forest: {
+    cls: 'theme-forest',
+    label: 'Forest',
+    orbit: 'rgba(80,160,100,0.1)',
+    bubble: 'radial-gradient(circle at 40% 40%, rgba(140,210,160,0.18), rgba(40,100,60,0.05))',
+    bubbleBorder: 'rgba(100,190,120,0.28)',
+    bar: 'rgba(100,200,130,0.6)',
+    dot: 'rgba(100,200,130,0.7)',
+    driftColor: 'rgba(140,210,160,0.38)',
+    particles: 'forest',
+    phrases: ['the forest is still','trees grow through all weather','let it float up through the canopy','roots hold even in the wind','you are rooted and growing','nature does not rush']
+  },
+  space: {
+    cls: 'theme-space',
+    label: 'Space Drone',
+    orbit: 'rgba(150,120,240,0.1)',
+    bubble: 'radial-gradient(circle at 40% 40%, rgba(180,160,255,0.18), rgba(80,50,180,0.05))',
+    bubbleBorder: 'rgba(160,140,255,0.28)',
+    bar: 'rgba(160,140,255,0.6)',
+    dot: 'rgba(170,150,255,0.7)',
+    driftColor: 'rgba(180,160,255,0.38)',
+    particles: 'space',
+    phrases: ['tiny in the cosmos','the universe holds you','let it drift into the void','stars burn for billions of years','you are made of stardust','infinite space, infinite peace']
+  },
+  bowl: {
+    cls: 'theme-bowl',
+    label: 'Singing Bowl',
+    orbit: 'rgba(210,160,90,0.1)',
+    bubble: 'radial-gradient(circle at 40% 40%, rgba(240,200,140,0.18), rgba(140,80,30,0.05))',
+    bubbleBorder: 'rgba(220,170,100,0.28)',
+    bar: 'rgba(220,175,110,0.6)',
+    dot: 'rgba(230,185,120,0.7)',
+    driftColor: 'rgba(230,185,120,0.38)',
+    particles: 'bowl',
+    phrases: ['let the vibration carry it','sound dissolves all things','stillness is always here','the tone fades, and so will this','be present in the resonance','breathe into the silence after']
+  }
+};
+
+/* ═══════════════════════════════════════════
+   CANVAS PARTICLE SYSTEM
+═══════════════════════════════════════════ */
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+const root = document.getElementById('pt-root');
+let W, H, particles = [], currentTheme = 'none', animT = 0;
+
+function resize() {
+  W = canvas.offsetWidth; H = canvas.offsetHeight;
+  canvas.width = W; canvas.height = H;
+  buildParticles(currentTheme);
+}
+
+function buildParticles(track) {
+  particles = [];
+  const n = Math.floor(W * H / 2200);
+
+  if (track === 'none') {
+    for (let i = 0; i < n; i++) {
+      particles.push({ type:'star', x:Math.random()*W, y:Math.random()*H,
+        r:Math.random()*1.1+0.2, a:Math.random()*0.5+0.08,
+        sp:Math.random()*0.003+0.001, ph:Math.random()*Math.PI*2 });
+    }
+
+  } else if (track === 'rain') {
+    // Dark moody sky stars
+    for (let i = 0; i < n*0.3; i++) {
+      particles.push({ type:'star', x:Math.random()*W, y:Math.random()*H*0.5,
+        r:Math.random()*0.6+0.1, a:Math.random()*0.18+0.04,
+        sp:0.001+Math.random()*0.002, ph:Math.random()*Math.PI*2,
+        col:'rgba(160,210,240,' });
+    }
+    // Many more raindrops, longer, faster, more visible
+    for (let i = 0; i < 180; i++) {
+      particles.push({ type:'drop', x:Math.random()*W, y:Math.random()*H,
+        len:Math.random()*22+10, spd:Math.random()*2.8+1.4,
+        a:Math.random()*0.28+0.10, ang: Math.PI/2 + (Math.random()-0.5)*0.12 });
+    }
+    // Puddle splashes at bottom — circular ripples
+    particles.splashTimer = 0;
+    particles.splashes = [];
+
+  } else if (track === 'waves') {
+    // Sandy beach horizon — gradient sky stars
+    for (let i = 0; i < n*0.25; i++) {
+      particles.push({ type:'star', x:Math.random()*W, y:Math.random()*H*0.45,
+        r:Math.random()*0.7+0.1, a:Math.random()*0.22+0.04,
+        sp:0.001+Math.random()*0.0015, ph:Math.random()*Math.PI*2,
+        col:'rgba(200,230,255,' });
+    }
+    // More waves, stacked ocean layers with a beach gradient
+    for (let i = 0; i < 9; i++) {
+      const depth = i / 8;
+      particles.push({ type:'wave', y: H*0.52 + i*(H*0.072),
+        phase: Math.random()*Math.PI*2,
+        amp: 14 - i*0.8,
+        freq: 0.007 + i*0.0018,
+        spd: 0.55 + i*0.18,
+        a: Math.max(0.02, 0.18 - depth*0.14),
+        col: i < 4 ? 'rgba(100,190,230,' : 'rgba(160,210,190,' });
+    }
+    // Foam particles
+    for (let i = 0; i < 25; i++) {
+      particles.push({ type:'foam', x:Math.random()*W, y: H*0.56 + Math.random()*H*0.25,
+        r:Math.random()*3+1, vx:(Math.random()-0.5)*0.3,
+        a:Math.random()*0.18+0.05, ph:Math.random()*Math.PI*2,
+        sp:0.008+Math.random()*0.012 });
+    }
+
+  } else if (track === 'forest') {
+    // Dense canopy trees along bottom
+    particles.trees = [];
+    const treeCount = Math.floor(W / 55);
+    for (let i = 0; i < treeCount; i++) {
+      const x = (i + Math.random()*0.6) * (W / treeCount);
+      const h = H*0.22 + Math.random()*H*0.18;
+      const layers = 3 + Math.floor(Math.random()*3);
+      particles.trees.push({ x, h, layers,
+        col: Math.random()<0.5 ? 'rgba(30,80,45,' : 'rgba(20,65,35,' ,
+        sway: Math.random()*0.4+0.1, swayPh: Math.random()*Math.PI*2 });
+    }
+    // Fireflies / pollen
+    for (let i = 0; i < 55; i++) {
+      particles.push({ type:'mote', x:Math.random()*W, y:H*0.1+Math.random()*H*0.75,
+        r:Math.random()*2.0+0.6, vx:(Math.random()-0.5)*0.22, vy:-Math.random()*0.15-0.03,
+        a:0, maxA:Math.random()*0.55+0.15,
+        ph:Math.random()*Math.PI*2, sp:0.006+Math.random()*0.012,
+        col: Math.random()<0.6 ? 'rgba(180,255,160,' : 'rgba(255,240,120,' });
+    }
+    // Dim stars through canopy
+    for (let i = 0; i < n*0.15; i++) {
+      particles.push({ type:'star', x:Math.random()*W, y:Math.random()*H*0.4,
+        r:Math.random()*0.6+0.1, a:Math.random()*0.14+0.03,
+        sp:0.001+Math.random()*0.002, ph:Math.random()*Math.PI*2,
+        col:'rgba(200,240,210,' });
+    }
+
+  } else if (track === 'space') {
+    // Massive star field — small + large stars
+    for (let i = 0; i < n*2.5; i++) {
+      const big = Math.random() < 0.04;
+      const hue = Math.random() < 0.45 ? '210,200,255,' : Math.random()<0.5 ? '255,255,255,' : '200,230,255,';
+      particles.push({ type:'star', x:Math.random()*W, y:Math.random()*H,
+        r: big ? Math.random()*2.2+1.2 : Math.random()*1.1+0.15,
+        a: big ? Math.random()*0.8+0.3 : Math.random()*0.55+0.06,
+        sp:Math.random()*0.002+0.0003, ph:Math.random()*Math.PI*2, col:'rgba('+hue });
+    }
+    // Nebula clouds
+    for (let i = 0; i < 5; i++) {
+      particles.push({ type:'nebula', x:Math.random()*W, y:Math.random()*H,
+        r:Math.random()*150+90, a:0.022+Math.random()*0.018,
+        ph:Math.random()*Math.PI*2, sp:0.0006+Math.random()*0.0008,
+        col: ['rgba(140,100,230,','rgba(80,60,190,','rgba(60,120,200,','rgba(200,80,180,','rgba(80,160,220,'][i] });
+    }
+    // Moons
+    particles.moons = [
+      { x: W*0.82, y: H*0.18, r:24, phase:0, col:'rgba(220,215,255,' },
+      { x: W*0.14, y: H*0.72, r:14, phase:Math.PI*0.7, col:'rgba(200,230,255,' }
+    ];
+
+  } else if (track === 'bowl') {
+    // Warm incense-smoke motes
+    for (let i = 0; i < 40; i++) {
+      particles.push({ type:'smoke', x: W*0.3+Math.random()*W*0.4, y:H,
+        r:Math.random()*8+4, vx:(Math.random()-0.5)*0.25, vy:-Math.random()*0.4-0.2,
+        a:0, maxA:Math.random()*0.07+0.02,
+        ph:Math.random()*Math.PI*2, sp:0.004+Math.random()*0.006 });
+    }
+    // Warm amber stars
+    for (let i = 0; i < n*0.6; i++) {
+      const warm = Math.random() < 0.5 ? '240,200,140,' : '255,220,160,';
+      particles.push({ type:'star', x:Math.random()*W, y:Math.random()*H,
+        r:Math.random()*1.0+0.15, a:Math.random()*0.3+0.06,
+        sp:Math.random()*0.002+0.0008, ph:Math.random()*Math.PI*2, col:'rgba('+warm });
+    }
+    // Concentric bowl glow lines at bottom
+    particles.bowlX = W/2; particles.bowlY = H*0.88;
+    particles.rippleTimer = 0;
+    particles.ripples = [];
+  }
+}
+
+function drawParticles(dt) {
+  ctx.clearRect(0, 0, W, H);
+
+  /* ── RAIN: puddle splash ripples at bottom ── */
+  if (currentTheme === 'rain') {
+    if (!particles.splashes) particles.splashes = [];
+    particles.splashTimer = (particles.splashTimer||0) + dt;
+    if (particles.splashTimer > 0.18 + Math.random()*0.22) {
+      const sx = Math.random()*W;
+      particles.splashes.push({ x:sx, y:H-2, r:0, maxR:18+Math.random()*22, a:0.35 });
+      particles.splashTimer = 0;
+    }
+    particles.splashes = particles.splashes.filter(s => s.a > 0.01);
+    particles.splashes.forEach(s => {
+      s.r += dt*55; s.a *= (1 - dt*3.2);
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+      ctx.strokeStyle = 'rgba(140,200,235,'+s.a.toFixed(3)+')';
+      ctx.lineWidth = 0.7; ctx.stroke();
+    });
+  }
+
+  /* ── WAVES: sandy beach base ── */
+  if (currentTheme === 'waves') {
+    // Sky gradient
+    const skyG = ctx.createLinearGradient(0,0,0,H*0.55);
+    skyG.addColorStop(0, 'rgba(5,18,35,0.0)');
+    skyG.addColorStop(1, 'rgba(10,40,70,0.0)');
+    ctx.fillStyle = skyG; ctx.fillRect(0,0,W,H*0.55);
+    // Sandy beach
+    const sandG = ctx.createLinearGradient(0, H*0.78, 0, H);
+    sandG.addColorStop(0, 'rgba(180,155,100,0.10)');
+    sandG.addColorStop(1, 'rgba(150,125,80,0.18)');
+    ctx.fillStyle = sandG; ctx.fillRect(0, H*0.78, W, H);
+  }
+
+  /* ── FOREST: tree silhouettes ── */
+  if (currentTheme === 'forest' && particles.trees) {
+    // Ground fog
+    const fogG = ctx.createLinearGradient(0, H*0.72, 0, H);
+    fogG.addColorStop(0, 'rgba(60,110,70,0.0)');
+    fogG.addColorStop(1, 'rgba(20,60,30,0.22)');
+    ctx.fillStyle = fogG; ctx.fillRect(0, H*0.72, W, H);
+
+    particles.trees.forEach(tree => {
+      const sway = Math.sin(animT * tree.sway + tree.swayPh) * 4;
+      for (let l = 0; l < tree.layers; l++) {
+        const layerFrac = l / tree.layers;
+        const ly = H - tree.h * (0.3 + layerFrac * 0.7);
+        const lw = tree.h * (0.55 - layerFrac * 0.28);
+        const lh = tree.h * (0.38 - layerFrac * 0.1);
+        const cx = tree.x + sway * (l * 0.3);
+        ctx.beginPath();
+        ctx.moveTo(cx, ly - lh);
+        ctx.bezierCurveTo(cx + lw*0.55, ly - lh*0.4, cx + lw, ly + lh*0.3, cx, ly + lh*0.15);
+        ctx.bezierCurveTo(cx - lw, ly + lh*0.3, cx - lw*0.55, ly - lh*0.4, cx, ly - lh);
+        const alpha = 0.55 + l * 0.08;
+        ctx.fillStyle = tree.col + alpha.toFixed(2) + ')';
+        ctx.fill();
+      }
+      // Trunk
+      ctx.beginPath();
+      ctx.rect(tree.x - tree.h*0.04, H - tree.h*0.28, tree.h*0.08, tree.h*0.28);
+      ctx.fillStyle = 'rgba(20,35,15,0.5)'; ctx.fill();
+    });
+  }
+
+  /* ── SPACE: moons ── */
+  if (currentTheme === 'space' && particles.moons) {
+    particles.moons.forEach(m => {
+      const pulse = 0.85 + 0.15*Math.sin(animT*0.12 + m.phase);
+      // Moon glow halo
+      const halo = ctx.createRadialGradient(m.x, m.y, m.r*0.7, m.x, m.y, m.r*2.8);
+      halo.addColorStop(0, m.col+'0.12)');
+      halo.addColorStop(1, m.col+'0)');
+      ctx.beginPath(); ctx.arc(m.x, m.y, m.r*2.8, 0, Math.PI*2);
+      ctx.fillStyle = halo; ctx.fill();
+      // Moon body
+      const mg = ctx.createRadialGradient(m.x - m.r*0.3, m.y - m.r*0.3, 0, m.x, m.y, m.r);
+      mg.addColorStop(0, m.col+(pulse*0.95).toFixed(3)+')');
+      mg.addColorStop(0.7, m.col+(pulse*0.6).toFixed(3)+')');
+      mg.addColorStop(1, m.col+'0.1)');
+      ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI*2);
+      ctx.fillStyle = mg; ctx.fill();
+      // Shadow crescent
+      ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI*2);
+      ctx.fillStyle = 'rgba(8,5,26,0.38)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(m.x - m.r*0.28, m.y, m.r*0.88, 0, Math.PI*2);
+      ctx.fillStyle = m.col+(pulse*0.82).toFixed(3)+')'; ctx.fill();
+    });
+  }
+
+  /* ── BOWL: ripples from bowl origin ── */
+  if (currentTheme === 'bowl') {
+    if (!particles.ripples) particles.ripples = [];
+    particles.rippleTimer = (particles.rippleTimer || 0) + dt;
+    if (particles.rippleTimer > 9 + Math.random()*3) {
+      const bx = particles.bowlX || W/2, by = particles.bowlY || H*0.88;
+      particles.ripples.push({ x:bx, y:by, r:0, maxR: Math.min(W,H)*0.55, a:0.28 });
+      particles.rippleTimer = 0;
+    }
+    particles.ripples = particles.ripples.filter(rp => rp.a > 0.003);
+    particles.ripples.forEach(rp => {
+      rp.r += dt * 30; rp.a *= (1 - dt*0.45);
+      ctx.beginPath(); ctx.ellipse(rp.x, rp.y, rp.r, rp.r*0.28, 0, 0, Math.PI*2);
+      ctx.strokeStyle = 'rgba(220,175,110,'+rp.a.toFixed(3)+')';
+      ctx.lineWidth = 1.2; ctx.stroke();
+    });
+    // Draw bowl silhouette
+    const bx = particles.bowlX || W/2, by = particles.bowlY || H*0.88;
+    const bw = Math.min(W*0.22, 120);
+    // Bowl glow
+    const bowlGlow = ctx.createRadialGradient(bx, by, 0, bx, by, bw*1.2);
+    bowlGlow.addColorStop(0, 'rgba(220,170,80,0.12)');
+    bowlGlow.addColorStop(1, 'rgba(220,170,80,0)');
+    ctx.beginPath(); ctx.ellipse(bx, by, bw*1.2, bw*0.35, 0, 0, Math.PI*2);
+    ctx.fillStyle = bowlGlow; ctx.fill();
+    // Bowl body
+    ctx.beginPath();
+    ctx.moveTo(bx - bw, by - bw*0.18);
+    ctx.bezierCurveTo(bx - bw*0.9, by + bw*0.45, bx + bw*0.9, by + bw*0.45, bx + bw, by - bw*0.18);
+    ctx.strokeStyle = 'rgba(200,155,80,0.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+    // Bowl rim ellipse
+    ctx.beginPath(); ctx.ellipse(bx, by - bw*0.18, bw, bw*0.18, 0, 0, Math.PI*2);
+    ctx.strokeStyle = 'rgba(220,175,110,0.4)'; ctx.lineWidth = 1; ctx.stroke();
+    // Mallet hint
+    ctx.beginPath();
+    ctx.moveTo(bx + bw*0.6, by - bw*0.5);
+    ctx.lineTo(bx + bw*0.9, by + bw*0.15);
+    ctx.strokeStyle = 'rgba(180,130,70,0.25)'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.beginPath(); ctx.arc(bx + bw*0.6, by - bw*0.52, 7, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(160,110,60,0.3)'; ctx.fill();
+  }
+
+  /* ── Draw all array particles ── */
+  particles.forEach(p => {
+    if (!p.type) return;
+    if (p.type === 'star') {
+      const a = p.a * (0.5 + 0.5*Math.sin(animT*p.sp + p.ph));
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+      ctx.fillStyle = (p.col || 'rgba(255,255,255,') + a.toFixed(3) + ')';
+      ctx.fill();
+    } else if (p.type === 'nebula') {
+      const a = p.a * (0.6 + 0.4*Math.sin(animT*p.sp + p.ph));
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+      g.addColorStop(0, p.col + a.toFixed(3) + ')');
+      g.addColorStop(1, p.col + '0)');
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+      ctx.fillStyle = g; ctx.fill();
+    } else if (p.type === 'drop') {
+      p.y += p.spd;
+      if (p.y > H + 20) { p.y = -20; p.x = Math.random()*W; }
+      const ex = p.x + Math.cos(p.ang)*p.len;
+      const ey = p.y + Math.sin(p.ang)*p.len;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(ex, ey);
+      ctx.strokeStyle = 'rgba(140,200,235,'+p.a+')';
+      ctx.lineWidth = 0.7; ctx.stroke();
+    } else if (p.type === 'wave') {
+      p.phase += p.spd * dt;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 3) {
+        const y = p.y + Math.sin(x * p.freq + p.phase) * p.amp;
+        x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = p.col + p.a + ')';
+      ctx.lineWidth = 1.2; ctx.stroke();
+    } else if (p.type === 'foam') {
+      p.x += p.vx;
+      if (p.x < 0) p.x = W; if (p.x > W) p.x = 0;
+      const a = p.a * (0.4 + 0.6*Math.sin(animT*p.sp + p.ph));
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+      ctx.fillStyle = 'rgba(220,240,255,'+a.toFixed(3)+')'; ctx.fill();
+    } else if (p.type === 'mote') {
+      p.x += p.vx; p.y += p.vy;
+      if (p.y < -10) { p.y = H + 10; p.x = Math.random()*W; }
+      if (p.x < -10) p.x = W + 10;
+      if (p.x > W + 10) p.x = -10;
+      const a = p.maxA * (0.5 + 0.5*Math.sin(animT*p.sp + p.ph));
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+      ctx.fillStyle = p.col + a.toFixed(3) + ')'; ctx.fill();
+    } else if (p.type === 'smoke') {
+      p.x += p.vx; p.y += p.vy;
+      p.r += dt*0.8;
+      if (p.y < -20) { p.y = H; p.x = W*0.3+Math.random()*W*0.4; p.r = Math.random()*8+4; }
+      const a = p.maxA * (0.4 + 0.6*Math.sin(animT*p.sp + p.ph));
+      const sg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+      sg.addColorStop(0, 'rgba(200,170,130,'+a.toFixed(3)+')');
+      sg.addColorStop(1, 'rgba(200,170,130,0)');
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+      ctx.fillStyle = sg; ctx.fill();
+    }
+  });
+}
+
+let lastT = 0;
+function loop(t) {
+  const dt = Math.min((t - lastT) / 1000, 0.05);
+  lastT = t; animT = t / 1000;
+  drawParticles(dt);
+  requestAnimationFrame(loop);
+}
+resize();
+requestAnimationFrame(loop);
+window.addEventListener('resize', resize);
+
+/* Apply visual theme */
+function applyTheme(track) {
+  const th = THEMES[track] || THEMES.none;
+  currentTheme = track;
+
+  // Background class
+  root.className = th.cls;
+
+  // Orbit rings
+  document.querySelectorAll('.orbit-ring').forEach(r => r.style.borderColor = th.orbit);
+
+  // Bubble
+  const bub = document.getElementById('thought-bubble');
+  bub.style.background = th.bubble;
+  bub.style.borderColor = th.bubbleBorder;
+
+  // Progress bar
+  document.getElementById('progress-bar').style.background = th.bar;
+
+  // Music dot
+  document.getElementById('music-dot').style.background = th.dot;
+
+  // Drift label color
+  document.getElementById('drift-label').style.color = th.driftColor;
+
+  // Rebuild particles for new theme
+  buildParticles(track);
+}
+
+/* ═══════════════════════════════════════════
+   WEB AUDIO ENGINE
+═══════════════════════════════════════════ */
+let audioCtx = null, masterGain = null, activeNodes = [], selectedTrack = 'none';
+
+function getAC() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+function getMaster(ac) {
+  if (!masterGain) { masterGain = ac.createGain(); masterGain.gain.value = 0; masterGain.connect(ac.destination); }
+  return masterGain;
+}
+function fadeIn(ac) {
+  const m = getMaster(ac);
+  m.gain.cancelScheduledValues(ac.currentTime);
+  m.gain.setValueAtTime(0, ac.currentTime);
+  m.gain.linearRampToValueAtTime(1, ac.currentTime + 3.5);
+}
+function stopAudio() {
+  if (audioCtx && masterGain) {
+    masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+    masterGain.gain.setValueAtTime(masterGain.gain.value, audioCtx.currentTime);
+    masterGain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 1.8);
+    const snap = activeNodes.slice();
+    setTimeout(() => snap.forEach(n => { try{n.stop();}catch(e){} }), 2000);
+  } else {
+    activeNodes.forEach(n => { try{n.stop();}catch(e){} });
+  }
+  activeNodes = []; masterGain = null;
+  document.getElementById('now-playing').classList.remove('visible');
+}
+
+function pinkNoise(ac, secs) {
+  const len = ac.sampleRate * secs;
+  const buf = ac.createBuffer(2, len, ac.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = buf.getChannelData(ch);
+    let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random()*2-1;
+      b0=0.99886*b0+w*0.0555179; b1=0.99332*b1+w*0.0750759;
+      b2=0.96900*b2+w*0.1538520; b3=0.86650*b3+w*0.3104856;
+      b4=0.55000*b4+w*0.5329522; b5=-0.7616*b5-w*0.0168980;
+      d[i]=(b0+b1+b2+b3+b4+b5+b6+w*0.5362)*0.11; b6=w*0.115926;
+    }
+  }
+  return buf;
+}
+
+const tracks = {
+  rain: function(ac) {
+    const m = getMaster(ac);
+    const s = ac.createBufferSource(); s.buffer = pinkNoise(ac,6); s.loop = true;
+    const lp = ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=2200; lp.Q.value=0.3;
+    const hs = ac.createBiquadFilter(); hs.type='highshelf'; hs.frequency.value=3000; hs.gain.value=-18;
+    const g = ac.createGain(); g.gain.value=0.13;
+    const lfo = ac.createOscillator(); lfo.frequency.value=0.04;
+    const lg = ac.createGain(); lg.gain.value=0.03;
+    lfo.connect(lg); lg.connect(g.gain); lfo.start();
+    s.connect(lp); lp.connect(hs); hs.connect(g); g.connect(m); s.start();
+    activeNodes.push(s,lfo); fadeIn(ac);
+  },
+  waves: function(ac) {
+    const m = getMaster(ac);
+    const s1 = ac.createBufferSource(); s1.buffer=pinkNoise(ac,8); s1.loop=true;
+    const lp1 = ac.createBiquadFilter(); lp1.type='lowpass'; lp1.frequency.value=180;
+    const g1 = ac.createGain(); g1.gain.value=0.18;
+    const s2 = ac.createBufferSource(); s2.buffer=pinkNoise(ac,10); s2.loop=true;
+    const lp2 = ac.createBiquadFilter(); lp2.type='bandpass'; lp2.frequency.value=600; lp2.Q.value=0.5;
+    const g2 = ac.createGain(); g2.gain.value=0.07;
+    const lfo = ac.createOscillator(); lfo.frequency.value=0.14;
+    const lg = ac.createGain(); lg.gain.value=0.08;
+    lfo.connect(lg); lg.connect(g1.gain); lfo.start();
+    s1.connect(lp1); lp1.connect(g1); g1.connect(m);
+    s2.connect(lp2); lp2.connect(g2); g2.connect(m);
+    s1.start(); s2.start(); activeNodes.push(s1,s2,lfo); fadeIn(ac);
+  },
+  forest: function(ac) {
+    const m = getMaster(ac);
+    const ws = ac.createBufferSource(); ws.buffer=pinkNoise(ac,7); ws.loop=true;
+    const wlp = ac.createBiquadFilter(); wlp.type='lowpass'; wlp.frequency.value=500;
+    const wg = ac.createGain(); wg.gain.value=0.07;
+    const wlfo = ac.createOscillator(); wlfo.frequency.value=0.06;
+    const wlg = ac.createGain(); wlg.gain.value=0.025;
+    wlfo.connect(wlg); wlg.connect(wg.gain); wlfo.start();
+    ws.connect(wlp); wlp.connect(wg); wg.connect(m); ws.start();
+    activeNodes.push(ws,wlfo);
+    function chirp() {
+      if (!activeNodes.length) return;
+      const bf = 1200+Math.random()*600;
+      [0,0.12,0.24].forEach((d,i) => {
+        const o = ac.createOscillator(); o.type='sine'; o.frequency.value=bf+(i%2===0?0:180);
+        const eg = ac.createGain();
+        eg.gain.setValueAtTime(0,ac.currentTime+d);
+        eg.gain.linearRampToValueAtTime(0.022,ac.currentTime+d+0.08);
+        eg.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+d+0.4);
+        o.connect(eg); eg.connect(m); o.start(ac.currentTime+d); o.stop(ac.currentTime+d+0.5);
+      });
+      setTimeout(chirp, 3000+Math.random()*5000);
+    }
+    setTimeout(chirp,2000); fadeIn(ac);
+  },
+  space: function(ac) {
+    const m = getMaster(ac);
+    [[55,0.038],[82.4,0.022],[110,0.016],[164.8,0.010],[220,0.006]].forEach(([f,vol],i) => {
+      [-0.5,0,0.5].forEach(det => {
+        const o = ac.createOscillator(); o.type='sine'; o.frequency.value=f+det;
+        const g = ac.createGain(); g.gain.value=vol/3;
+        const lfo = ac.createOscillator(); lfo.frequency.value=0.02+i*0.008+Math.random()*0.01;
+        const lg = ac.createGain(); lg.gain.value=vol*0.3;
+        lfo.connect(lg); lg.connect(g.gain); lfo.start();
+        o.connect(g); g.connect(m); o.start(); activeNodes.push(o,lfo);
+      });
+    }); fadeIn(ac);
+  },
+  bowl: function(ac) {
+    const m = getMaster(ac);
+    const delay = ac.createDelay(4.0); delay.delayTime.value=0.35;
+    const fb = ac.createGain(); fb.gain.value=0.45;
+    const dlp = ac.createBiquadFilter(); dlp.type='lowpass'; dlp.frequency.value=1200;
+    delay.connect(dlp); dlp.connect(fb); fb.connect(delay); delay.connect(m);
+    function strike() {
+      if (!activeNodes.length) return;
+      [[432,0.12,7],[864,0.045,4.5],[1296,0.02,2.5]].forEach(([f,vol,dec]) => {
+        const o = ac.createOscillator(); o.type='sine'; o.frequency.value=f;
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0,ac.currentTime);
+        g.gain.linearRampToValueAtTime(vol,ac.currentTime+0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+dec);
+        o.connect(g); g.connect(m); g.connect(delay); o.start(); o.stop(ac.currentTime+dec+0.5);
+      });
+      setTimeout(strike, 8000+Math.random()*3000);
+    }
+    strike(); activeNodes.push(delay,fb); fadeIn(ac);
+  }
+};
+
+function startAudio(track) {
+  stopAudio();
+  if (track === 'none') return;
+  const ac = getAC();
+  if (ac.state === 'suspended') ac.resume();
+  tracks[track](ac);
+  document.getElementById('now-playing-name').textContent = THEMES[track].label;
+  document.getElementById('now-playing').classList.add('visible');
+}
+
+/* Music buttons */
+document.querySelectorAll('.music-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.music-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    selectedTrack = b.dataset.track;
+    applyTheme(selectedTrack); // live preview theme on select
+  });
+});
+
+/* ═══════════════════════════════════════════
+   BREATHING RING
+═══════════════════════════════════════════ */
+const arc = document.getElementById('breath-ring-arc');
+const breathLabel = document.getElementById('breath-label');
+const R = 34, CIRC = 2*Math.PI*R;
+arc.style.strokeDasharray = CIRC;
+arc.style.strokeDashoffset = CIRC;
+const B_IN=4, B_HOLD=4, B_OUT=6, B_TOTAL=14;
+
+function updateBreath(elapsed) {
+  const phase = elapsed % B_TOTAL;
+  let progress, label, color;
+  if (phase < B_IN) {
+    progress = phase/B_IN; label='Breathe in'; color='rgba(160,190,255,0.65)';
+  } else if (phase < B_IN+B_HOLD) {
+    progress = 1; label='Hold'; color='rgba(255,210,160,0.55)';
+  } else {
+    progress = 1-(phase-B_IN-B_HOLD)/B_OUT; label='Breathe out'; color='rgba(160,255,200,0.55)';
+  }
+  arc.style.strokeDashoffset = CIRC*(1-progress);
+  arc.style.stroke = color;
+  breathLabel.style.color = color;
+  breathLabel.textContent = label;
+}
+
+/* ═══════════════════════════════════════════
+   MEDITATION LOGIC
+═══════════════════════════════════════════ */
+const inputView   = document.getElementById('input-view');
+const medView     = document.getElementById('meditation-view');
+const compView    = document.getElementById('completion-view');
+const inputEl     = document.getElementById('thought-input');
+const thoughtText = document.getElementById('thought-text');
+const bubble      = document.getElementById('thought-bubble');
+const timerEl     = document.getElementById('timer-display');
+const pb          = document.getElementById('progress-bar');
+const uc          = document.getElementById('universe-container');
+
+let bubRaf;
+let DURATION = 3 * 60; // default 3 minutes
+function clamp(mn,v,mx){return Math.max(mn,Math.min(mx,v));}
+
+/* Duration buttons */
+document.querySelectorAll('.dur-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.dur-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    DURATION = parseInt(b.dataset.mins) * 60;
+  });
+});
+// Set initial DURATION to match default active button (3 min)
+DURATION = 3 * 60;
+
+function formatTime(secs) {
+  if (DURATION <= 60) return secs; // show raw seconds for 1-min sessions
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return m + ':' + String(s).padStart(2, '0');
+}
+
+function start() {
+  const thought = inputEl.value.trim();
+  if (!thought) { inputEl.focus(); return; }
+  thoughtText.textContent = thought;
+  inputView.style.display = 'none';
+  medView.style.display   = 'flex';
+  compView.style.display  = 'none';
+  startAudio(selectedTrack);
+
+  // Phrase cycling setup
+  const driftEl = document.getElementById('drift-label');
+  const th = THEMES[selectedTrack] || THEMES.none;
+  const phrases = th.phrases.slice().sort(() => Math.random()-0.5);
+  let phraseIdx = 0;
+  driftEl.style.color = th.driftColor;
+  driftEl.textContent = phrases[phraseIdx].toUpperCase();
+  driftEl.style.opacity = '1';
+  const PHRASE_INTERVAL = 8000;
+  const phraseTimer = setInterval(() => {
+    driftEl.style.opacity = '0';
+    setTimeout(() => {
+      phraseIdx = (phraseIdx + 1) % phrases.length;
+      driftEl.textContent = phrases[phraseIdx].toUpperCase();
+      driftEl.style.opacity = '1';
+    }, 1000);
+  }, PHRASE_INTERVAL);
+
+  const cSize = uc.offsetWidth;
+  const startSz = clamp(70, cSize*0.52, 170);
+  const endSz   = clamp(10, cSize*0.06, 24);
+
+  bubble.style.width     = startSz+'px';
+  bubble.style.height    = startSz+'px';
+  bubble.style.opacity   = '1';
+  bubble.style.transform = 'translate(-50%,-50%)';
+  thoughtText.style.fontSize = clamp(9, startSz*0.115, 13)+'px';
+
+  pb.style.transition = 'none'; pb.style.width='0%'; void pb.offsetWidth;
+  timerEl.textContent = formatTime(DURATION);
+
+  let elapsed=0, angle=0, last=performance.now();
+  function tick(now) {
+    const dt=(now-last)/1000; last=now;
+    elapsed=Math.min(elapsed+dt,DURATION);
+    const prog=elapsed/DURATION, eased=prog*prog;
+    const sz=startSz-(startSz-endSz)*eased;
+    bubble.style.width=sz+'px'; bubble.style.height=sz+'px';
+    bubble.style.opacity=1-eased*0.75;
+    thoughtText.style.fontSize=clamp(7,sz*0.115,13)+'px';
+    const maxOrbit=(cSize/2-sz/2-4)*Math.min(eased*1.5,1);
+    angle+=dt*0.45;
+    const ox=Math.cos(angle)*maxOrbit, oy=Math.sin(angle)*maxOrbit*0.5;
+    bubble.style.transform='translate(calc(-50% + '+ox+'px), calc(-50% + '+oy+'px))';
+    timerEl.textContent = formatTime(Math.max(0, DURATION - Math.floor(elapsed)));
+    pb.style.width=(prog*100)+'%';
+    updateBreath(elapsed);
+    if (elapsed < DURATION) { bubRaf=requestAnimationFrame(tick); } else { clearInterval(phraseTimer); setTimeout(done,700); }
+  }
+  bubRaf=requestAnimationFrame(tick);
+}
+
+function done() {
+  stopAudio();
+  medView.style.display='none'; compView.style.display='flex';
+}
+
+function reset() {
+  cancelAnimationFrame(bubRaf); stopAudio();
+  inputEl.value='';
+  inputView.style.display='block'; medView.style.display='none'; compView.style.display='none';
+  arc.style.strokeDashoffset=CIRC; arc.style.stroke='rgba(180,180,255,0.55)';
+  breathLabel.textContent='Breathe in'; breathLabel.style.color='rgba(255,255,255,0.35)';
+  applyTheme('none'); selectedTrack='none';
+  document.querySelectorAll('.music-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelector('.music-btn[data-track="none"]').classList.add('active');
+}
+
+document.getElementById('pt-btn').addEventListener('click', start);
+inputEl.addEventListener('keydown', e=>{ if(e.key==='Enter') start(); });
+document.getElementById('restart-btn').addEventListener('click', reset);
+
+})();
+</script>
+</body>
+</html>
